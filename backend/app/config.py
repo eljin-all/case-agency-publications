@@ -8,7 +8,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 @dataclass(frozen=True)
 class Settings:
-    ml_mode: str = "mock"
+    ml_mode: str = "pipeline"
     qwen_base_url: str = ""
     qwen_api_key: str = ""
     qwen_model: str = "qwen-plus"
@@ -20,7 +20,7 @@ class Settings:
     @classmethod
     def from_env(cls) -> "Settings":
         return cls(
-            ml_mode=os.getenv("ML_MODE", "mock"),
+            ml_mode=os.getenv("ML_MODE", "pipeline"),
             qwen_base_url=os.getenv("QWEN_BASE_URL", ""),
             qwen_api_key=os.getenv("QWEN_API_KEY", ""),
             qwen_model=os.getenv("QWEN_MODEL", "qwen-plus"),

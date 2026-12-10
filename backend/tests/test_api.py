@@ -6,11 +6,12 @@ import pytest
 from docx import Document
 from fastapi.testclient import TestClient
 
-from app.checks import FactCheck
+from app.checks import FactCheck, rules_fact_check
+from app.classify import suggest_publication_type
 from app.config import Settings
+from app.facts import extract_facts
 from app.main import create_app
-from app.ml import MlError
-from app.ml.mock import MockMlClient
+from app.ml import MlError, MlResult
 
 SOURCE_TEXT = (
     "В Агентстве прошло совещание с председателями судебных участков. "
@@ -23,12 +24,13 @@ ISSUE = "Дата «1 января 2030» не найдена в фактах и
 @pytest.fixture
 def client(tmp_path):
     settings = Settings(
-        ml_mode="mock",
+        ml_mode="pipeline",
         database_url=f"sqlite:///{(tmp_path / 'test.db').as_posix()}",
         frontend_dist=tmp_path / "dist",
         uploads_dir=tmp_path / "uploads",
     )
     with TestClient(create_app(settings)) as test_client:
+        test_client.app.state.ml = FakeMl()
         yield test_client
 
 
@@ -43,7 +45,7 @@ def headers_for(client, material_id):
 
 def prepare(client, text=SOURCE_TEXT):
     facts = [fact["text"] for fact in client.post("/api/facts/extract", json={"text": text}).json()["facts"]]
-    response = client.post("/api/preparations", json={"publication_type": "event", "source_text": text, "facts": facts})
+    response = client.post("/api/preparations", json={"publication_type": "people_events", "source_text": text, "facts": facts})
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -68,6 +70,27 @@ def generated(client):
     return generate(client, prepare(client)["id"])
 
 
+class FakeMl:
+    """Тестовый клиент: классификация и фактчек по правилам, генерация из фактов."""
+
+    provider = "fake"
+    model = "fake-model"
+
+    def classify(self, text):
+        return suggest_publication_type(text)
+
+    def extract_facts(self, text, publication_type):
+        return extract_facts(text)
+
+    def generate(self, data, feedback):
+        facts = [fact.rstrip(".") for fact in data.facts]
+        titles = [facts[0][:90], f"Агентство: {facts[-1][:80]}", f"Итоги: {facts[-1][:80]}"]
+        return MlResult(title_variants=titles, text=" ".join(f"{fact}." for fact in facts), model=self.model)
+
+    def judge(self, data, texts):
+        return rules_fact_check(data.facts, data.source_text, texts)
+
+
 class FailingMl:
     provider = "failing"
     model = "failing"
@@ -75,17 +98,17 @@ class FailingMl:
     def generate(self, data, feedback):
         raise MlError("недоступен")
 
-    def judge(self, facts, source, texts):
+    def judge(self, data, texts):
         raise MlError("недоступен")
 
-    def extract_facts(self, text):
+    def extract_facts(self, text, publication_type):
         raise MlError("недоступен")
 
     def classify(self, text):
         raise MlError("недоступен")
 
 
-class StrictMl(MockMlClient):
+class StrictMl(FakeMl):
     def __init__(self):
         self.feedback_calls: list[list[str]] = []
 
@@ -93,22 +116,22 @@ class StrictMl(MockMlClient):
         self.feedback_calls.append(list(feedback))
         return super().generate(data, feedback)
 
-    def judge(self, facts, source, texts):
+    def judge(self, data, texts):
         return FactCheck(passed=False, issues=[ISSUE], checker="model")
 
 
 def test_extract_suggests_publication_type_and_marks_verbatim_facts(client):
     body = client.post("/api/facts/extract", json={"text": SOURCE_TEXT}).json()
-    assert body["source"] == "demo"
-    assert body["publication_type"] == "event"
-    assert body["type_source"] == "rules"
+    assert body["source"] == "model"
+    assert body["publication_type"] == "people_events"
+    assert body["type_source"] == "model"
     assert body["facts"]
     assert all(fact["verbatim"] for fact in body["facts"])
 
 
-def test_hr_text_gets_hr_publication_type(client):
-    text = "Приказом назначен новый председатель судебного участка. Назначение состоялось 12 марта 2026 года."
-    assert client.post("/api/facts/extract", json={"text": text}).json()["publication_type"] == "hr_news"
+def test_analytics_text_gets_analytics_publication_type(client):
+    text = "Рассмотрено 312 тысяч дел, рост на 4,2 процента по сравнению с прошлым годом."
+    assert client.post("/api/facts/extract", json={"text": text}).json()["publication_type"] == "analytics"
 
 
 def test_extract_blocks_personal_data_before_model(client):
@@ -128,7 +151,7 @@ def test_extract_falls_back_to_rules_when_model_fails(client):
 
 def test_pii_in_preparation_is_rejected(client):
     response = client.post("/api/preparations", json={
-        "publication_type": "event", "source_text": SOURCE_TEXT + " Контакт: +7 913 123-45-67", "facts": [],
+        "publication_type": "people_events", "source_text": SOURCE_TEXT + " Контакт: +7 913 123-45-67", "facts": [],
     })
     assert response.status_code == 422
     assert client.get("/api/materials").json() == []
@@ -216,7 +239,7 @@ def test_corrections_accumulate_across_regenerations(client):
 def test_personal_data_in_correction_blocks_regeneration(client):
     material_id = prepare(client)["id"]
     response = client.post(f"{path(material_id)}/regenerate", headers=headers_for(client, material_id), json={
-        "publication_type": "event", "source_text": SOURCE_TEXT, "facts": ["Совещание состоялось 12 марта 2026 года."],
+        "publication_type": "people_events", "source_text": SOURCE_TEXT, "facts": ["Совещание состоялось 12 марта 2026 года."],
         "corrections": ["Позвонить +7 913 123-45-67"],
     })
     assert response.status_code == 422
@@ -228,7 +251,7 @@ def test_preparation_can_be_edited_and_converted_in_place(client):
     headers = headers_for(client, material_id)
     facts = draft["preparation"]["facts"][:1]
     updated = client.put(f"{path(material_id)}/preparation", headers=headers, json={
-        "publication_type": "hr_news", "source_text": SOURCE_TEXT, "prompt_comment": "Коротко", "facts": facts,
+        "publication_type": "official_info", "source_text": SOURCE_TEXT, "prompt_comment": "Коротко", "facts": facts,
     }).json()
     assert updated["id"] == material_id
     assert updated["preparation"]["facts"] == facts
@@ -236,7 +259,7 @@ def test_preparation_can_be_edited_and_converted_in_place(client):
 
     result = generate(client, material_id)
     assert result["preparation"] is None
-    assert result["input"]["publication_type"] == "hr_news"
+    assert result["input"]["publication_type"] == "official_info"
     assert result["input"]["prompt_comment"] == "Коротко"
     assert len(client.get("/api/materials").json()) == 1
 

@@ -60,22 +60,21 @@ def ml_health(ml: Ml) -> dict[str, str]:
     return {"provider": ml.provider, "model": ml.model}
 
 
-def _extract_candidates(ml: MlClient, text: str) -> tuple[list[str], str]:
-    if ml.provider == "mock":
-        return extract_facts(text), "demo"
-    try:
-        return ml.extract_facts(text), "model"
-    except MlError:
-        return extract_facts(text), "rules"
-
-
 def _suggest_type(ml: MlClient, text: str) -> tuple[PublicationType, str]:
-    if ml.provider != "mock":
-        try:
-            return ml.classify(text), "model"
-        except MlError:
-            pass
-    return suggest_publication_type(text), "rules"
+    try:
+        return ml.classify(text), "model"
+    except MlError:
+        return suggest_publication_type(text), "rules"
+
+
+def _extract_candidates(ml: MlClient, text: str, publication_type: PublicationType) -> tuple[list[str], str]:
+    try:
+        facts = ml.extract_facts(text, publication_type)
+    except MlError:
+        facts = []
+    if facts:
+        return facts, "model"
+    return extract_facts(text), "rules"
 
 
 @router.post("/facts/extract", response_model=FactsExtractOut)
@@ -86,8 +85,8 @@ def extract(payload: FactsExtractIn, ml: Ml) -> FactsExtractOut:
             422,
             f"В тексте найдены персональные данные: {', '.join(found)}. Уберите их, прежде чем выделять факты.",
         )
-    facts, source = _extract_candidates(ml, payload.text)
     publication_type, type_source = _suggest_type(ml, payload.text)
+    facts, source = _extract_candidates(ml, payload.text, publication_type)
     return FactsExtractOut(
         facts=[FactCandidate(text=fact, verbatim=is_verbatim(fact, payload.text)) for fact in facts],
         source=source,

@@ -1,6 +1,6 @@
 param(
-    [ValidateSet("mock", "qwen")]
-    [string]$MlMode = "mock",
+    [ValidateSet("pipeline", "qwen")]
+    [string]$MlMode = "pipeline",
     [int]$Port = 8000
 )
 

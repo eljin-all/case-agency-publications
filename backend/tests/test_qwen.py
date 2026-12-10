@@ -8,7 +8,7 @@ from app.ml.qwen import QwenClient
 from app.schemas import MaterialInput
 
 DATA = MaterialInput(
-    publication_type="project",
+    publication_type="official_info",
     source_text="Агентство запускает проект по обновлению сайта.",
     facts=["Проект рассчитан на 2026 год.", "Ответственный отдел: отдел информационного обеспечения."],
 )
@@ -62,14 +62,14 @@ def test_extract_facts_parses_model_list():
         answer = json.dumps({"facts": ["Совещание состоялось 12 марта 2026 года.", "  ", "В нём приняли участие 25 человек."]}, ensure_ascii=False)
         return completion(answer)
 
-    facts = make_client(handler).extract_facts("Текст новости.")
+    facts = make_client(handler).extract_facts("Текст новости.", "people_events")
     assert facts == ["Совещание состоялось 12 марта 2026 года.", "В нём приняли участие 25 человек."]
 
 
 def test_extract_facts_rejects_wrong_structure():
     client = make_client(lambda request: completion('{"facts": "не список"}'))
     with pytest.raises(MlError):
-        client.extract_facts("Текст новости.")
+        client.extract_facts("Текст новости.", "people_events")
 
 
 def test_generate_raises_on_answer_without_text():
@@ -80,7 +80,7 @@ def test_generate_raises_on_answer_without_text():
 
 def test_judge_returns_model_verdict_with_issues():
     client = make_client(lambda request: completion('{"passed": false, "issues": ["Дата не совпадает"]}'))
-    check = client.judge(["Факт."], "Исходный текст.", ["Публикация."])
+    check = client.judge(DATA, ["Публикация."])
     assert check.passed is False
     assert check.issues == ["Дата не совпадает"]
     assert check.checker == "model"
@@ -89,10 +89,10 @@ def test_judge_returns_model_verdict_with_issues():
 def test_judge_rejects_wrong_structure():
     client = make_client(lambda request: completion('{"passed": "да"}'))
     with pytest.raises(MlError):
-        client.judge(["Факт."], "Исходный текст.", ["Публикация."])
+        client.judge(DATA, ["Публикация."])
 
 
-def test_classify_accepts_known_type_only():
-    assert make_client(lambda request: completion('{"publication_type": "hr_news"}')).classify("Текст.") == "hr_news"
+def test_classify_accepts_known_section_only():
+    assert make_client(lambda request: completion('{"section": "analytics"}')).classify("Текст.") == "analytics"
     with pytest.raises(MlError):
-        make_client(lambda request: completion('{"publication_type": "other"}')).classify("Текст.")
+        make_client(lambda request: completion('{"section": "other"}')).classify("Текст.")

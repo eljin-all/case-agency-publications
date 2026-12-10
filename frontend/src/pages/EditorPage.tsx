@@ -50,6 +50,7 @@ function PublicationEditor({ initial }: { initial: Material }) {
   const [title, setTitle] = useState(version.selected_title ?? material.title);
   const [text, setText] = useState(version.text);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -93,13 +94,18 @@ function PublicationEditor({ initial }: { initial: Material }) {
     if (!material.input) return;
     if (dirty && !window.confirm("Несохранённые правки будут потеряны. Продолжить?")) return;
     setDialogOpen(false);
-    await run(
-      () => api.regenerate(material.id, version.id, {
-        ...material.input!,
-        corrections: [...material.input!.corrections, correction],
-      }),
-      "Создана новая версия публикации",
-    );
+    setRegenerating(true);
+    try {
+      await run(
+        () => api.regenerate(material.id, version.id, {
+          ...material.input!,
+          corrections: [...material.input!.corrections, correction],
+        }),
+        "Создана новая версия публикации",
+      );
+    } finally {
+      setRegenerating(false);
+    }
   }
 
   async function copyPost() {
@@ -132,6 +138,12 @@ function PublicationEditor({ initial }: { initial: Material }) {
           {STATUS_LABELS.needs_revision}: фактчек не пройден. Исправьте текст вручную или перегенерируйте публикацию.
         </p>
       )}
+      {regenerating && (
+        <div className="progress-banner" role="status">
+          <span className="spinner" aria-hidden="true" />
+          Генерируем новую версию публикации и проверяем её фактчеком. Это может занять несколько минут.
+        </div>
+      )}
       {error && <p className="alert alert-error" role="alert">{error}</p>}
       {message && <p className="alert alert-success">{message}</p>}
 
@@ -163,8 +175,8 @@ function PublicationEditor({ initial }: { initial: Material }) {
             </>
           )}
 
-          <button type="button" className="secondary" onClick={() => setDialogOpen(true)} disabled={busy || locked}>
-            Перегенерировать
+          <button type="button" className={`secondary ${regenerating ? "is-loading" : ""}`} onClick={() => setDialogOpen(true)} disabled={busy || locked}>
+            {regenerating ? <><span className="spinner" aria-hidden="true" />Перегенерируем…</> : "Перегенерировать"}
           </button>
         </aside>
 

@@ -13,6 +13,7 @@ EMOJI_RE = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n+")
 NUMBER_RE = re.compile(r"\d+(?:[.,:/]\d+)*")
 TITLE_LIMIT = 100
+TITLE_COUNT = (3, 5)
 
 
 @dataclass(frozen=True)
@@ -66,8 +67,9 @@ def check_style(text: str) -> list[dict[str, str]]:
 
 def check_titles(titles: list[str]) -> list[dict[str, str]]:
     warnings = []
-    if len(titles) != 3:
-        warnings.append(_warning("title_count", f"Ожидается 3 варианта заголовка, получено: {len(titles)}"))
+    low, high = TITLE_COUNT
+    if not low <= len(titles) <= high:
+        warnings.append(_warning("title_count", f"Ожидается от {low} до {high} вариантов заголовка, получено: {len(titles)}"))
     if any(len(title) > TITLE_LIMIT for title in titles):
         warnings.append(_warning("title_long", f"Некоторые заголовки длиннее {TITLE_LIMIT} символов"))
     return warnings

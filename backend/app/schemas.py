@@ -3,13 +3,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-PublicationType = Literal["event", "hr_news", "project"]
-PUBLICATION_TYPES: tuple[PublicationType, ...] = ("event", "hr_news", "project")
+PublicationType = Literal["people_events", "official_info", "analytics", "education_services"]
+PUBLICATION_TYPES: tuple[PublicationType, ...] = ("people_events", "official_info", "analytics", "education_services")
 
 PUBLICATION_LABELS: dict[str, str] = {
-    "event": "Новость о мероприятии",
-    "hr_news": "Информационное сообщение о кадровой работе",
-    "project": "Публикация о проекте Агентства",
+    "people_events": "События и люди",
+    "official_info": "Официальная информация",
+    "analytics": "Аналитика",
+    "education_services": "Просвещение и сервисы",
 }
 
 SOURCE_LIMIT = 20000
@@ -73,7 +74,7 @@ class FactCandidate(BaseModel):
 
 class FactsExtractOut(BaseModel):
     facts: list[FactCandidate]
-    source: Literal["model", "demo", "rules"]
+    source: Literal["model", "rules"]
     publication_type: PublicationType
     type_source: Literal["model", "rules"]
 

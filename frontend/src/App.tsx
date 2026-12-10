@@ -6,6 +6,7 @@ import { SourcePage } from "./pages/SourcePage";
 import { FactsPage } from "./pages/FactsPage";
 import { EditorPage } from "./pages/EditorPage";
 import { PublishPage } from "./pages/PublishPage";
+import { ReviewPage } from "./pages/ReviewPage";
 
 function Layout() {
   const [mlInfo, setMlInfo] = useState("");
@@ -33,7 +34,6 @@ function Layout() {
           <NavLink to="/materials" end>
             Главная
           </NavLink>
-          <NavLink to="/materials/new">Добавить новость</NavLink>
         </nav>
         <span className="ml-info" title="Модель, которая формирует проекты">
           <span className="ml-dot" />
@@ -56,6 +56,7 @@ const router = createBrowserRouter([{
     { path: "/materials/:id", element: <EditorPage /> },
     { path: "/materials/:id/facts", element: <FactsPage /> },
     { path: "/materials/:id/publish", element: <PublishPage /> },
+    { path: "/materials/:id/review", element: <ReviewPage /> },
     { path: "*", element: <p>Страница не найдена</p> },
   ],
 }]);

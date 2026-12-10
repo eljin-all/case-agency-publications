@@ -1,4 +1,4 @@
-export type PublicationType = "event" | "hr_news" | "project";
+export type PublicationType = "people_events" | "official_info" | "analytics" | "education_services";
 export type MaterialStatus = "draft" | "needs_revision" | "ready" | "scheduled" | "published";
 
 export interface MaterialInput {
@@ -23,7 +23,7 @@ export interface FactCandidate {
 
 export interface FactsExtraction {
   facts: FactCandidate[];
-  source: "model" | "rules" | "demo";
+  source: "model" | "rules";
   publication_type: PublicationType;
   type_source: "model" | "rules";
 }
@@ -74,9 +74,10 @@ export interface MlInfo {
 }
 
 export const PUBLICATION_LABELS: Record<PublicationType, string> = {
-  event: "Новость о мероприятии",
-  hr_news: "Сообщение о кадровой работе",
-  project: "Публикация о проекте",
+  people_events: "События и люди",
+  official_info: "Официальная информация",
+  analytics: "Аналитика",
+  education_services: "Просвещение и сервисы",
 };
 
 export const STATUS_LABELS: Record<MaterialStatus, string> = {

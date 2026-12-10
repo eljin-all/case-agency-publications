@@ -66,7 +66,7 @@ def _title_from(source_text: str) -> str:
 def _judge(ml: MlClient, data: MaterialInput, titles: list[str], text: str) -> FactCheck:
     texts = [*titles, text]
     try:
-        return ml.judge(data.facts, data.source_text, texts)
+        return ml.judge(data, texts)
     except MlError:
         return rules_fact_check(data.facts, data.source_text, texts)
 

@@ -88,8 +88,8 @@ class QwenClient:
             model=self.model,
         )
 
-    def judge(self, facts: list[str], source: str, texts: list[str]) -> FactCheck:
-        content = self._chat(JUDGE_SYSTEM_PROMPT, build_judge_prompt(facts, source, texts), temperature=0.0)
+    def judge(self, data: MaterialInput, texts: list[str]) -> FactCheck:
+        content = self._chat(JUDGE_SYSTEM_PROMPT, build_judge_prompt(data.facts, data.source_text, texts), temperature=0.0)
         result = parse_json_object(content)
         passed = result.get("passed")
         issues = result.get("issues", [])
@@ -97,7 +97,7 @@ class QwenClient:
             raise MlError("Фактчек вернул ответ в неожиданном формате")
         return FactCheck(passed=passed and not issues, issues=[issue.strip() for issue in issues if issue.strip()], checker="model")
 
-    def extract_facts(self, text: str) -> list[str]:
+    def extract_facts(self, text: str, publication_type: PublicationType) -> list[str]:
         content = self._chat(FACTS_SYSTEM_PROMPT, text, temperature=0.1)
         result = parse_json_object(content)
         facts = result.get("facts")
@@ -108,7 +108,7 @@ class QwenClient:
     def classify(self, text: str) -> PublicationType:
         content = self._chat(CLASSIFY_SYSTEM_PROMPT, text, temperature=0.0)
         result = parse_json_object(content)
-        publication_type = result.get("publication_type")
-        if publication_type not in PUBLICATION_TYPES:
-            raise MlError("Модель вернула неизвестный тип публикации")
-        return publication_type
+        section = result.get("section")
+        if section not in PUBLICATION_TYPES:
+            raise MlError("Модель вернула неизвестный раздел публикации")
+        return section

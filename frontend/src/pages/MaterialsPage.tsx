@@ -105,7 +105,7 @@ export function MaterialsPage() {
           ) : (
             <ul className="news-list">
               {scheduled.map((material) => (
-                <MaterialRow key={material.id} material={material} meta={`Выйдет: ${formatDateTime(material.publish_at)}`}>
+                <MaterialRow key={material.id} material={material} meta={`Выйдет: ${formatDateTime(material.publish_at)}`} href={`/materials/${material.id}/review`}>
                   <QueueActions material={material} />
                 </MaterialRow>
               ))}
@@ -122,7 +122,7 @@ export function MaterialsPage() {
           ) : (
             <ul className="news-list">
               {ready.map((material) => (
-                <MaterialRow key={material.id} material={material} meta={`Готово: ${formatDateTime(material.updated_at)}`}>
+                <MaterialRow key={material.id} material={material} meta={`Готово: ${formatDateTime(material.updated_at)}`} href={`/materials/${material.id}/review`}>
                   <QueueActions material={material} />
                 </MaterialRow>
               ))}
@@ -168,7 +168,7 @@ export function MaterialsPage() {
         ) : (
           <ul className="news-list">
             {published.map((material) => (
-              <MaterialRow key={material.id} material={material} meta={`Опубликовано: ${formatDateTime(material.published_at)}`}>
+              <MaterialRow key={material.id} material={material} meta={`Опубликовано: ${formatDateTime(material.published_at)}`} href={`/materials/${material.id}/review`}>
                 <button type="button" className="secondary" onClick={() => remove(material)} disabled={busyId === material.id}>
                   Удалить
                 </button>
@@ -181,12 +181,12 @@ export function MaterialsPage() {
   );
 }
 
-function MaterialRow({ material, meta, children }: { material: Material; meta: string; children?: ReactNode }) {
-  const href = material.preparation ? `/materials/${material.id}/facts` : `/materials/${material.id}`;
+function MaterialRow({ material, meta, children, href }: { material: Material; meta: string; children?: ReactNode; href?: string }) {
+  const target = href ?? (material.preparation ? `/materials/${material.id}/facts` : `/materials/${material.id}`);
   return (
     <li className="news-item">
       <div className="news-item-main">
-        <Link to={href}>{material.title}</Link>
+        <Link to={target}>{material.title}</Link>
         <span className="meta">{meta}</span>
       </div>
       {children && <div className="news-item-actions">{children}</div>}
